@@ -154,7 +154,7 @@ endforeach()
 function(asset_build copy)
     set(bd "${WORK}/${copy}-build")
     run("${CMAKE_COMMAND}" -S "${WORK}/${copy}/asset" -B "${bd}" ${gen_args} "-DBUILDER_ROOT=${BUILDER_ROOT}"
-        "-DRUN_LOG=${runs}")
+        "-DRUN_LOG=${runs}" ${ARGN})
     execute_process(COMMAND "${CMAKE_COMMAND}" --build "${bd}" --config Debug
         RESULT_VARIABLE r OUTPUT_VARIABLE o ERROR_VARIABLE o)
     if(NOT r EQUAL 0)
@@ -220,6 +220,12 @@ if(EXISTS "${WORK}/tb-build/history/previous/tree/unit.yaml")
     file(STRINGS "${WORK}/tb-build/history/previous/tree/unit.yaml" pv)
     expect("pv;STREQUAL;version: v1" "history/previous is the entry before the change")
 endif()
+
+# The same inputs in another folder are the same asset: the key names content, not location.
+file(COPY "${WORK}/ta/asset/data/" DESTINATION "${WORK}/moved-data")
+asset_build(ta "-DASSET_DATA=${WORK}/moved-data")
+asset_counts(entries generations)
+expect("generations;EQUAL;2" "inputs moved to another folder reuse the entry (${generations})")
 
 file(APPEND "${WORK}/tb/asset/data/in.txt" "input two\n")
 asset_build(tb)

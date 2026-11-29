@@ -12,10 +12,11 @@ FetchContent_MakeAvailable(BUILDER)
 add_executable(demo-gen src/gen.c src/a/u.c src/b/u.c)
 target_precompile_headers(demo-gen PRIVATE src/pch.h)
 
+set(ASSET_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data" CACHE PATH "the generator's input folder")
 builder_asset(demo-asset
     GENERATOR demo-gen
-    COMMAND "$<TARGET_FILE:demo-gen>" "${CMAKE_CURRENT_SOURCE_DIR}/data/in.txt" "@ENTRY@" "${RUN_LOG}"
-    INPUTS  data
+    COMMAND "$<TARGET_FILE:demo-gen>" "${ASSET_DATA}/in.txt" "@ENTRY@" "${RUN_LOG}"
+    INPUTS  "${ASSET_DATA}"
     OUTPUTS out/Demo.hky TO gen/plugins/Demo.hky
     HISTORY "${CMAKE_BINARY_DIR}/history")
 
