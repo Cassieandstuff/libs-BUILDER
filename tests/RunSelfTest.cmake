@@ -51,12 +51,14 @@ set(ENV{SKYRIM_TOOLS_FOLDER}   "${tools}")
 set(ENV{SKYRIM_PACKAGE_FOLDER} "${pkg}")
 
 set(b "${WORK}/build")
-# The .swf case runs only against a local FFDec (environment BUILDER_FFDEC_JAR): the self-test never downloads it.
+# The .swf case runs only when FFDec is local or has a cache to land in: environment BUILDER_FFDEC_JAR (used as is), or
+# BUILDER_TOOLS_CACHE (the pinned fetch, which downloads only on the cache's first use). The cache path matters: it
+# checks the pins from the plugin's subdirectory, where file-scope variables in BuilderSwf.cmake were never visible.
 set(swf_args "")
-if(DEFINED ENV{BUILDER_FFDEC_JAR})
+if(DEFINED ENV{BUILDER_FFDEC_JAR} OR DEFINED ENV{BUILDER_TOOLS_CACHE})
     set(swf_args -DSELFTEST_SWF=ON)
 else()
-    message(STATUS "skip .swf case: BUILDER_FFDEC_JAR is not set")
+    message(STATUS "skip .swf case: neither BUILDER_FFDEC_JAR nor BUILDER_TOOLS_CACHE is set")
 endif()
 run("${CMAKE_COMMAND}" -S "${src}" -B "${b}" ${gen_args} "-DBUILDER_ROOT=${BUILDER_ROOT}" ${swf_args})
 run("${CMAKE_COMMAND}" --build "${b}" --config Debug)

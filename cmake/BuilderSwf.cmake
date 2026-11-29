@@ -6,10 +6,6 @@
 # The .swf is a build artifact: never committed. Ported from Skyrim Content Tools' sct_build_swf, minus bash.
 include_guard(GLOBAL)
 
-# The FFDec BUILDER fetches when none is given: the release and the SHA256 of its ffdec.jar.
-set(_BUILDER_FFDEC_VERSION "26.3.0")
-set(_BUILDER_FFDEC_JAR_SHA256 "1587e60b2ec2c0e4f5721fd5f2aaaf2379f6d416569de99054b5c5d1e9ba841c")
-
 # Finds java and ffdec.jar once per build tree. A given jar (cache or environment BUILDER_FFDEC_JAR) is used as is;
 # otherwise the pinned release is fetched into BUILDER_TOOLS_CACHE (environment), else the build tree, and its jar is
 # checked against the pin. Every miss is fatal: a missing compiler never ships a stale menu.
@@ -18,6 +14,12 @@ function(_builder_swf_tools)
     if(done)
         return()
     endif()
+
+    # The FFDec fetched when none is given: the release and the SHA256 of its ffdec.jar. Set here, not at file
+    # scope: include_guard(GLOBAL) runs the file once, in whichever directory includes it first, and a consumer
+    # calling from any other directory would see neither variable.
+    set(_BUILDER_FFDEC_VERSION "26.3.0")
+    set(_BUILDER_FFDEC_JAR_SHA256 "1587e60b2ec2c0e4f5721fd5f2aaaf2379f6d416569de99054b5c5d1e9ba841c")
 
     set(java_hints "")
     if(DEFINED ENV{JAVA_HOME})
