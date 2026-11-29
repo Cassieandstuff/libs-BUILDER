@@ -7,6 +7,8 @@ include_guard(GLOBAL)
 
 option(BUILDER_DEPLOY "Deploy every staged product at the end of its build (needs SKYRIM_MODS_FOLDER / SKYRIM_TOOLS_FOLDER)" ON)
 
+include("${CMAKE_CURRENT_LIST_DIR}/BuilderSwf.cmake")   # builder_swf / builder_stage_swf
+
 # ── internals ─────────────────────────────────────────────────────────────────
 
 function(_builder_stage_dir out name)
