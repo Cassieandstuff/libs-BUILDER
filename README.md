@@ -77,8 +77,8 @@ it errs toward regenerating:
   `/sourceDependencies` reports, which BUILDER turns on for those targets; a work tree's whole content where there is
   no report), their sources, their flags and usage requirements, the imported libraries they link, and the toolchain;
 - the command line, the configuration and `OPTIONS`;
-- the content of every file under `INPUTS` (data the generator reads) and `CODE` (anything else it reads: scripts,
-  templates).
+- the content of every file under `INPUTS` (data the generator reads), named relative to its `INPUTS` path, so the
+  same data moved to another folder keeps its key, and `CODE` (anything else it reads: scripts, templates).
 
 Paths in the key are relative to their root (the build folder, a work tree), so two worktrees of the same commit
 share an entry and a topic that changes the generator gets its own. Each entry's `key.txt` lists what went in: diff
