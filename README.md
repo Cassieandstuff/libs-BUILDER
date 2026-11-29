@@ -31,6 +31,8 @@ builder_stage_app(<target> APP "<App Name>" [LOADED <pattern>...] [FILES <dir> A
 builder_package(MOD|APP "<Name>" [VERSION <v>])
 builder_stage_swf(MOD|APP "<Name>" SRC <source dir> TO <path in the product>.swf)
 builder_swf(<target> SRC <source dir> OUT <file>.swf)
+builder_asset(<name> COMMAND <arg>... OUTPUTS <path in entry> TO <build path>...
+              [GENERATOR <target>...] [INPUTS <path>...] [CODE <path>...] [OPTIONS <string>...] [HISTORY <dir>])
 ```
 
 | Function | Stages into `stage/<config>/<Name>` |
@@ -42,6 +44,7 @@ builder_swf(<target> SRC <source dir> OUT <file>.swf)
 | `builder_package` | adds a zip of the stage to the `package` target (`builder-package` when a dependency enabled CPack, which reserves `package`) |
 | `builder_stage_swf` | a Scaleform movie compiled from its source folder at build time → `TO` (e.g. `Interface/My Mod/menu.swf`) |
 | `builder_swf` | only compiles: a target `<target>` that writes `OUT`, for a consumer that stages it itself |
+| `builder_asset` | only generates: a target `builder-asset-<name>` that makes the asset once per content key, shared by every build tree (below) |
 
 ### Scaleform movies (.swf)
 
@@ -60,10 +63,40 @@ It needs `java` (JRE 11+; `JAVA_HOME`, the PATH, or `BUILDER_JAVA`) and FFDec's 
 into `BUILDER_TOOLS_CACHE` (environment; the build folder when unset) and checks its jar's SHA256. A missing tool or a
 script that does not compile fails the build: a stale movie is never shipped.
 
+### Shared generated assets (`builder_asset`)
+
+An asset that is slow to make and the same for every build tree on the same code (a base bundle regenerated from the
+game's archives, say) is made once and shared. `COMMAND` writes into `@ENTRY@`, a fresh folder; each `OUTPUTS` file
+it makes there is hard-linked to its build path (a copy across volumes). The entry lives at `<cache>/<name>/<key>`,
+where `<cache>` is `BUILDER_ASSET_CACHE` (environment), or `_builder-assets` in the build folder when unset.
+
+The key hashes everything that can shape the output, and a missing piece would ship a stale asset without a word, so
+it errs toward regenerating:
+
+- the content of every file the compiler read for the `GENERATOR` targets and every target they link (MSVC's
+  `/sourceDependencies` reports, which BUILDER turns on for those targets; a work tree's whole content where there is
+  no report), their sources, their flags and usage requirements, the imported libraries they link, and the toolchain;
+- the command line, the configuration and `OPTIONS`;
+- the content of every file under `INPUTS` (data the generator reads) and `CODE` (anything else it reads: scripts,
+  templates).
+
+Paths in the key are relative to their root (the build folder, a work tree), so two worktrees of the same commit
+share an entry and a topic that changes the generator gets its own. Each entry's `key.txt` lists what went in: diff
+two to see why a regeneration happened. File hashes are remembered by path, size and modification time, so an
+unchanged input is not read again.
+
+Entries are immutable and read-only; a failed generation caches nothing and leaves no stale output behind.
+`HISTORY <dir>` keeps `<dir>/current` and `<dir>/previous` as junctions to this build's entry and the one before it,
+for diffing two generations without a copy (a real folder already there is moved to `<name>.pre-cache`). Each entry's
+`refs/` names the build trees that use it, for a collector to keep: BUILDER itself never deletes an entry.
+
 Rules every stage follows:
 
 - **`_` means "not shipped" in authored trees** (`builder_stage_files`, app `FILES`): any path with a `_`-prefixed
   folder or file, at any depth, is left out. Generated trees are staged verbatim.
+- **Never written in place**: a changed file is removed and then copied, so a hard link into a shared asset entry is
+  never written through. A read-only source (an asset entry's file) is hard-linked into the stage; deploy and package
+  always copy, and the copies are writable.
 - **Merge by default**: deploy copies a file only when its contents differ and never deletes what it didn't stage
   (a regenerated bundle beside yours survives). `OWNED` marks a subfolder BUILDER controls completely: it is cleared
   in the stage and at the destination before copying. `FILES` folders of an app are always owned.
@@ -88,6 +121,7 @@ Read at configure time (re-run configure after changing one). These are the only
 |---|---|---|---|
 | `SKYRIM_MODS_FOLDER` | MO2's `mods` folder: mod `<Name>` deploys to `<root>/<Name>/` | mods aren't deployed | configure fails |
 | `SKYRIM_TOOLS_FOLDER` | the tools folder: app `<Name>` deploys to `<root>/<Name>/` | apps aren't deployed | configure fails |
+| `BUILDER_ASSET_CACHE` | where `builder_asset` entries live, shared by every build tree that sets it | `_builder-assets` in the build folder | created |
 | `SKYRIM_PACKAGE_FOLDER` | release zips, as `<root>/<project>/<git branch>/<Name>[ <version>].zip` | zips go to `build/…/package/<config>/` | configure fails |
 
 Configure prints where each product goes. `-DBUILDER_DEPLOY=OFF` turns deploying off for one build tree without
@@ -109,7 +143,10 @@ with `--target builder-package`.
 cmake -DBUILDER_ROOT=<this repo> -DWORK=D:/CB-tmp/builder-selftest "-DGENERATOR=Visual Studio 18 2026" -P tests/RunSelfTest.cmake
 ```
 
-Builds `tests/selftest` (a mod and an app) with every `SKYRIM_*` folder pointed inside `WORK`, then checks the
+Keep `WORK` outside `%TEMP%`: MSBuild turns off incremental tracking there, and the asset case edits a header between
+builds. Builds `tests/selftest` (a mod and an app) with every `SKYRIM_*` folder pointed inside `WORK`, then checks the
 deployed layouts, the zips and the configure-time refusals. It never touches a real MO2 or tools folder. With
 `BUILDER_FFDEC_JAR` set in the environment it also compiles and stages a `.swf`; without it that case is skipped, so the
-self-test never downloads FFDec.
+self-test never downloads FFDec. It then builds two copies of `tests/asset` against one asset cache and checks that
+they share an entry, that a header reached only through a precompiled header and a changed input each make a new one,
+and that deleting a build tree leaves the cache intact.
