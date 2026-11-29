@@ -29,6 +29,8 @@ builder_stage_files(MOD "<Mod Name>" DIR <source dir> [TO <subpath>] [OWNED])
 builder_stage_generated(MOD|APP "<Name>" DIR <build dir> DEPENDS <target>... [TO <subpath>] [OWNED])
 builder_stage_app(<target> APP "<App Name>" [LOADED <pattern>...] [FILES <dir> AS <name>]...)
 builder_package(MOD|APP "<Name>" [VERSION <v>])
+builder_stage_swf(MOD|APP "<Name>" SRC <source dir> TO <path in the product>.swf)
+builder_swf(<target> SRC <source dir> OUT <file>.swf)
 ```
 
 | Function | Stages into `stage/<config>/<Name>` |
@@ -38,6 +40,25 @@ builder_package(MOD|APP "<Name>" [VERSION <v>])
 | `builder_stage_generated` | a tree the build makes (packed bundles, compiled menus, a stamped schema), verbatim; `DEPENDS` builds it first |
 | `builder_stage_app` | the exe, its `.pdb`, every DLL it loads, Qt's plugins (via `windeployqt` when the target links Qt 6), the DLLs it loads by name at run time (`LOADED`: file patterns in the exe's build folder, e.g. a render backend), and each `FILES` folder as `<name>` |
 | `builder_package` | adds a zip of the stage to the `package` target (`builder-package` when a dependency enabled CPack, which reserves `package`) |
+| `builder_stage_swf` | a Scaleform movie compiled from its source folder at build time → `TO` (e.g. `Interface/My Mod/menu.swf`) |
+| `builder_swf` | only compiles: a target `<target>` that writes `OUT`, for a consumer that stages it itself |
+
+### Scaleform movies (.swf)
+
+A movie's source of record is a folder; the `.swf` is a build artifact and never committed. JPEXS FFDec compiles it:
+
+- `base.xml`: FFDec's SWF XML (`ffdec -swf2xml` of any movie shows the format): the stage, symbols, `ExportAssetsTag`
+  linkage names, and placeholder action tags (`DoActionTag`/`DoInitActionTag` with `actionBytes="00"`).
+- `scripts/` (optional): AS2 laid out as `ffdec -export script` writes it, compiled over the placeholders:
+  `frame_1/DoAction.as` for the movie's frame, `<export name>.as` for a symbol's `DoInitAction`, and
+  `__Packages/<package>/<Class>.as` for an AS2 class (an empty sprite exported as `__Packages.<package>.<Class>`
+  with its own `DoInitAction`).
+- `images/*.png` (optional): each is embedded and exported under its file name, before the movie's last `ShowFrame`.
+
+It needs `java` (JRE 11+; `JAVA_HOME`, the PATH, or `BUILDER_JAVA`) and FFDec's `ffdec.jar`: `BUILDER_FFDEC_JAR`
+(cache or environment variable) names a local one, used as is; otherwise configure downloads the pinned FFDec release
+into `BUILDER_TOOLS_CACHE` (environment; the build folder when unset) and checks its jar's SHA256. A missing tool or a
+script that does not compile fails the build: a stale movie is never shipped.
 
 Rules every stage follows:
 
@@ -89,4 +110,6 @@ cmake -DBUILDER_ROOT=<this repo> -DWORK=D:/CB-tmp/builder-selftest "-DGENERATOR=
 ```
 
 Builds `tests/selftest` (a mod and an app) with every `SKYRIM_*` folder pointed inside `WORK`, then checks the
-deployed layouts, the zips and the configure-time refusals. It never touches a real MO2 or tools folder.
+deployed layouts, the zips and the configure-time refusals. It never touches a real MO2 or tools folder. With
+`BUILDER_FFDEC_JAR` set in the environment it also compiles and stages a `.swf`; without it that case is skipped, so the
+self-test never downloads FFDec.

@@ -1,0 +1,2 @@
+var builderSelfTest = "demo";
+stop();

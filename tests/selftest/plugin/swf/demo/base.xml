@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A one-frame movie: a placeholder DoAction (Stop, End) that scripts/frame_1/DoAction.as replaces, and images/dot.png
+     embedded before the movie's ShowFrame. The sprite's own ShowFrame comes first, so the images must not go there. -->
+<swf _xmlExportMajor="2" _xmlExportMinor="2" type="SWF" charset="UTF-8" compression="NONE" encrypted="false" frameCount="1" frameRate="30.0" gfx="false" hasEndTag="true" version="10">
+  <displayRect type="RECT" Xmax="2000" Xmin="0" Ymax="2000" Ymin="0" nbits="12"/>
+  <tags>
+    <item type="DefineSpriteTag" forceWriteAsLong="true" frameCount="1" hasEndTag="true" spriteId="1">
+      <subTags>
+        <item type="ShowFrameTag" forceWriteAsLong="false"/>
+      </subTags>
+    </item>
+    <item type="DoActionTag" actionBytes="0700" forceWriteAsLong="true"/>
+    <item type="ShowFrameTag" forceWriteAsLong="false"/>
+  </tags>
+</swf>
